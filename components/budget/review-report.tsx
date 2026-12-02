@@ -486,13 +486,13 @@ function VarianceChart({
               <XAxis
                 type="number"
                 tickFormatter={(v: number) => formatCurrency(v, homeCurrency)}
-                className="text-xs"
+                tick={{ fontSize: 11, fill: "var(--muted-foreground)" }}
               />
               <YAxis
                 type="category"
                 dataKey="name"
-                width={128}
-                className="text-xs"
+                width="auto"
+                tick={{ fontSize: 12, fill: "var(--muted-foreground)" }}
               />
               <Tooltip
                 formatter={(value) => {

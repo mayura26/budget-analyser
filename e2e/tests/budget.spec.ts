@@ -1324,6 +1324,12 @@ test.describe("Budget", () => {
           amount: 50,
           message: "Groceries finished under.",
         },
+        {
+          category: "Long-term savings and investments",
+          bucket: "savings",
+          amount: 25,
+          message: "Savings finished under.",
+        },
       ],
       categoriesOverTarget: 1,
       topWantsMerchants: [
@@ -1490,8 +1496,17 @@ test.describe("Budget", () => {
     ).toBeVisible();
     await expect(page.getByText("Strong finish for the month.")).toBeVisible();
 
-    // Category variance chart shows full long category labels (Y-axis space)
     await expect(page.getByText("Category variance")).toBeVisible();
+    const longLabel = page
+      .locator(".recharts-yAxis")
+      .getByText("Long-term savings and investments", { exact: true });
+    await expect(longLabel).toHaveCSS("font-size", "12px");
+    await expect.poll(() =>
+      longLabel.evaluate((label) => {
+        const chart = label.closest("svg")!;
+        return label.getBoundingClientRect().left >= chart.getBoundingClientRect().left;
+      }),
+    ).toBe(true);
     const merchantCard = page.getByTestId("top-merchants-card");
     await expect(merchantCard.getByText("Merchant signals")).toBeVisible();
     const merchantRow = merchantCard
