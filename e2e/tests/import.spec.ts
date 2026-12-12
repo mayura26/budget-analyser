@@ -145,6 +145,36 @@ test.describe("Import", () => {
     await expect(page.locator("tbody tr")).toHaveCount(4);
   });
 
+  test("CommBank CSV with headers detects the profile and imports the signed amount", async ({
+    page,
+  }) => {
+    const accountName = `CommBank header import ${Date.now()}`;
+    await createImportAccountIfMissing(page, accountName, "CommBank");
+    await page.goto("/import");
+    await page.getByRole("combobox").nth(0).click();
+    await page.getByRole("option", { name: accountName, exact: true }).click();
+    await page.locator("#csv-file").setInputFiles({
+      name: "export.csv",
+      mimeType: "text/csv",
+      buffer: Buffer.from(
+        '"Transaction Date","Description","Amount","Balance"\r\n' +
+          '11/12/2026,"Transfer to CBA Account NetBank",-4100,13123.88\r\n',
+      ),
+    });
+    await expect(page.getByText("Header match: CommBank")).toBeVisible();
+    await page.getByRole("button", { name: "Preview import" }).click();
+    await expect(page.getByText("1 new", { exact: true })).toBeVisible();
+    const row = page
+      .locator("tbody tr")
+      .filter({ hasText: "Transfer to CBA Account NetBank" });
+    await expect(row).toContainText("11 Dec 2026");
+    await expect(row).toContainText("-$4,100.00");
+    await page
+      .getByRole("button", { name: "Import 1 transactions", exact: true })
+      .click();
+    await expect(page.getByText("Import complete!")).toBeVisible();
+  });
+
   test("account default profile is auto-selected and updates on account switch", async ({
     page,
   }) => {

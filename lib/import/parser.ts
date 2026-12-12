@@ -603,6 +603,15 @@ function targetAmountColumnHasValue(
   return value !== undefined && value !== "";
 }
 
+export function csvHeaders(csvContent: string, delimiter: string): string[] {
+  const result = Papa.parse<string[]>(csvContent, {
+    delimiter,
+    preview: 1,
+    skipEmptyLines: "greedy",
+  });
+  return result.data[0]?.map((header) => header.trim()) ?? [];
+}
+
 export function detectDelimiter(csvContent: string): string {
   const firstLine = csvContent.split("\n")[0];
   const commas = (firstLine.match(/,/g) || []).length;

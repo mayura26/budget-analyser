@@ -18,6 +18,7 @@ import {
   normaliseMerchant,
 } from "@/lib/import/normaliser";
 import {
+  csvHeaders,
   detectDelimiter,
   parseCSV,
   profileToColumnMapping,
@@ -25,6 +26,7 @@ import {
 import { parseCommBankPDF } from "@/lib/import/pdf-parser";
 import {
   bankProfileMatchesFilename,
+  commBankHeaderColumns,
   detectBankProfile,
 } from "@/lib/import/profiles";
 import type { ActionResult, ImportPreview, PreviewRow } from "@/types";
@@ -96,19 +98,6 @@ const PreviewSchema = z.object({
 
 const PREVIEW_TABLE_ROW_LIMIT = 100;
 
-function csvHeaders(csvContent: string): string[] {
-  const firstNonEmptyLine =
-    csvContent
-      .split(/\r?\n/)
-      .map((line) => line.trim())
-      .filter(Boolean)[0] ?? "";
-
-  if (!firstNonEmptyLine) return [];
-
-  const delimiter = detectDelimiter(csvContent);
-  return firstNonEmptyLine.split(delimiter).map((header) => header.trim());
-}
-
 type BuiltImportPreview = {
   accountId: number;
   filename: string;
@@ -171,7 +160,9 @@ async function buildImportPreview(
       .get();
     if (!profile) return { success: false, error: "Bank profile not found" };
 
-    const headerDetected = detectBankProfile(csvHeaders(csvContent));
+    const delimiter = detectDelimiter(csvContent);
+    const headers = csvHeaders(csvContent, delimiter);
+    const headerDetected = detectBankProfile(headers);
     const headerProfile = headerDetected
       ? db
           .select()
@@ -191,29 +182,31 @@ async function buildImportPreview(
         ? headerProfile
         : (filenameProfile ?? profile);
 
-    const mapping = profileToColumnMapping(activeProfile);
-    mapping.accountCurrency = account.currency;
-    const csvResult = parseCSV(csvContent, mapping);
+    const parseWithProfile = (selectedProfile: typeof profile) => {
+      const mapping = profileToColumnMapping(selectedProfile);
+      mapping.accountCurrency = account.currency;
+      const columns =
+        selectedProfile.name === "CommBank" && commBankHeaderColumns(headers);
+      return parseCSV(
+        csvContent,
+        columns
+          ? { ...mapping, ...columns, delimiter, hasHeader: true }
+          : mapping,
+      );
+    };
+    const csvResult = parseWithProfile(activeProfile);
     rows = csvResult.rows;
     errors = csvResult.errors;
 
-    if (rows.length === 0) {
-      const detected = detectBankProfile(csvHeaders(csvContent));
-      if (detected) {
-        const detectedProfile = db
-          .select()
-          .from(bankProfiles)
-          .where(eq(bankProfiles.name, detected.name))
-          .get();
-        if (detectedProfile) {
-          const retryMapping = profileToColumnMapping(detectedProfile);
-          retryMapping.accountCurrency = account.currency;
-          const retry = parseCSV(csvContent, retryMapping);
-          if (retry.rows.length > 0) {
-            rows = retry.rows;
-            errors = retry.errors;
-          }
-        }
+    if (
+      rows.length === 0 &&
+      headerProfile &&
+      headerProfile.id !== activeProfile.id
+    ) {
+      const retry = parseWithProfile(headerProfile);
+      if (retry.rows.length > 0) {
+        rows = retry.rows;
+        errors = retry.errors;
       }
     }
   }

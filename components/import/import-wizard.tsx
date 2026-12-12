@@ -24,7 +24,7 @@ import {
 import { confirmImport, previewImport } from "@/lib/actions/import";
 import { parseAccountCurrency } from "@/lib/currency/account-currency";
 import { DEFAULT_HOME_CURRENCY } from "@/lib/currency/supported";
-import { detectDelimiter } from "@/lib/import/parser";
+import { csvHeaders, detectDelimiter } from "@/lib/import/parser";
 import {
   bankProfileFilenamePatterns,
   bankProfileMatchesFilename,
@@ -160,18 +160,8 @@ export function ImportWizard({
   ): Promise<BankProfile | null> {
     try {
       const csvContent = await nextFile.text();
-      const firstNonEmptyLine =
-        csvContent
-          .split(/\r?\n/)
-          .map((line) => line.trim())
-          .filter(Boolean)[0] ?? "";
-      if (!firstNonEmptyLine) return null;
-
       const delimiter = detectDelimiter(csvContent);
-      const headers = firstNonEmptyLine
-        .split(delimiter)
-        .map((header) => header.trim());
-      const detected = detectBankProfile(headers);
+      const detected = detectBankProfile(csvHeaders(csvContent, delimiter));
       if (!detected) return null;
 
       return (

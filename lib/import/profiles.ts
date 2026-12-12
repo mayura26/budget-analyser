@@ -213,6 +213,19 @@ export function bankProfileMatchesFilename(
   );
 }
 
+export function commBankHeaderColumns(headers: string[]) {
+  const find = (name: string) =>
+    headers.find((header) => header.toLowerCase() === name);
+  const dateColumn = find("transaction date");
+  const descriptionColumn = find("description");
+  const amountColumn = find("amount");
+
+  if (dateColumn && descriptionColumn && amountColumn && find("balance")) {
+    return { dateColumn, descriptionColumn, amountColumn };
+  }
+  return null;
+}
+
 export function detectBankProfile(
   headers: string[],
   filename?: string,
@@ -227,6 +240,9 @@ export function detectBankProfile(
   const lowerHeaders = headers.map((h) => h.toLowerCase().trim());
 
   for (const profile of BUILT_IN_PROFILES) {
+    if (profile.name === "CommBank" && commBankHeaderColumns(lowerHeaders)) {
+      return profile;
+    }
     const dateMatch = lowerHeaders.includes(profile.dateColumn.toLowerCase());
     const descMatch = lowerHeaders.includes(
       profile.descriptionColumn.toLowerCase(),
